@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nont65/go-chi-inventory-api/internal/platform/config"
+	"github.com/nont65/go-chi-inventory-api/internal/platform/database"
 	"github.com/nont65/go-chi-inventory-api/internal/platform/httpserver"
 )
 
@@ -39,8 +40,34 @@ func run() error {
 		return err
 	}
 
+	slog.SetDefault(logger)
+
+	// Initialize database connection
+	dbCtx, cancelDB := context.WithTimeout(context.Background(), 5*time.Second)
+
+	pool, err := database.NewPool(dbCtx, cfg.Database)
+
+	cancelDB()
+
+	if err != nil {
+		return fmt.Errorf("initialize database error: %w", err)
+	}
+
+	defer pool.Close()
+
+	logger.Info(
+		"database connected",
+		"host", cfg.Database.Host,
+		"port", cfg.Database.Port,
+		"database", cfg.Database.Name,
+	)
+
 	// Initialize router
-	router := httpserver.NewRouter(cfg.AppName, cfg.AppVersion)
+	router := httpserver.NewRouter(
+		cfg.AppName,
+		cfg.AppVersion,
+		pool,
+	)
 
 	// Initialize HTTP server with the loaded configuration and router
 	server := httpserver.NewServer(cfg.AppPort, router)
