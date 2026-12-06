@@ -1,13 +1,19 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
+
+type DatabasePinger interface {
+	Ping(ctx context.Context) error
+}
 
 type healthResponse struct {
 	Status string `json:"status"`
@@ -18,7 +24,16 @@ type versionResponse struct {
 	Version string `json:"version"`
 }
 
-func NewRouter(appName string, appVersion string) http.Handler {
+type readinessResponse struct {
+	Status   string `json:"status"`
+	Database string `json:"database"`
+}
+
+func NewRouter(
+	appName string,
+	appVersion string,
+	db DatabasePinger,
+) http.Handler {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID) // Add a unique request ID to each request
@@ -27,6 +42,7 @@ func NewRouter(appName string, appVersion string) http.Handler {
 
 	router.Get("/health", healthHandler)
 	router.Get("/version", versionHandler(appName, appVersion))
+	router.Get("/ready", readinessHandler(db))
 
 	return router
 }
@@ -68,5 +84,41 @@ func versionHandler(appName string, appVersion string) http.HandlerFunc {
 				"error", err,
 			)
 		}
+	}
+}
+
+func readinessHandler(db DatabasePinger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+
+		defer cancel()
+
+		response := readinessResponse{
+			Status:   "ready",
+			Database: "connected",
+		}
+
+		statusCode := http.StatusOK
+
+		if err := db.Ping(ctx); err != nil {
+			slog.Warn("database readiness check failed")
+
+			response.Status = "not_ready"
+			response.Database = "disconnected"
+
+			statusCode = http.StatusServiceUnavailable
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+
+		w.WriteHeader(statusCode)
+
+		if err := json.NewEncoder(w).Encode(response); err != nil {
+			slog.Error(
+				"failed to encode readiness response",
+				"error", err,
+			)
+		}
+
 	}
 }

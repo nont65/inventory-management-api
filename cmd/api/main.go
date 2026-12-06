@@ -63,7 +63,11 @@ func run() error {
 	)
 
 	// Initialize router
-	router := httpserver.NewRouter(cfg.AppName, cfg.AppVersion)
+	router := httpserver.NewRouter(
+		cfg.AppName,
+		cfg.AppVersion,
+		pool,
+	)
 
 	// Initialize HTTP server with the loaded configuration and router
 	server := httpserver.NewServer(cfg.AppPort, router)
