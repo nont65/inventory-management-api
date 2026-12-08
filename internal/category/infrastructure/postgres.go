@@ -1,0 +1,87 @@
+package infrastructure
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/nont65/go-chi-inventory-api/db/sqlc"
+	"github.com/nont65/go-chi-inventory-api/internal/category/application"
+	"github.com/nont65/go-chi-inventory-api/internal/category/domain"
+)
+
+type PostgresRepository struct {
+	queries *sqlc.Queries
+}
+
+var _ application.Repository = (*PostgresRepository)(nil)
+
+func NewPostgresRepository(
+	queries *sqlc.Queries,
+) *PostgresRepository {
+	return &PostgresRepository{
+		queries: queries,
+	}
+}
+
+func (r *PostgresRepository) Create(
+	ctx context.Context,
+	category *domain.Category,
+) (*domain.Category, error) {
+	params := sqlc.CreateCategoryParams{
+		Name:        category.Name,
+		Description: toPgText(category.Description),
+	}
+
+	result, err := r.queries.CreateCategory(
+		ctx,
+		params,
+	)
+
+	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) {
+			if pgErr.Code == "23505" { // unique_violation
+				return nil, domain.ErrCategoryAlreadyExists
+			}
+		}
+
+		return nil, fmt.Errorf("failed to create category: %w", err)
+	}
+
+	return toDomain(result), nil
+}
+
+func toPgText(value *string) pgtype.Text {
+	if value == nil {
+		return pgtype.Text{
+			Valid: false,
+		}
+	}
+
+	return pgtype.Text{
+		String: *value,
+		Valid:  true,
+	}
+}
+
+func toDomain(model sqlc.Category) *domain.Category {
+	var description *string
+
+	if model.Description.Valid {
+		value := model.Description.String
+		description = &value
+	}
+
+	return &domain.Category{
+		ID:          model.ID.String(),
+		Name:        model.Name,
+		Description: description,
+		IsActive:    model.IsActive,
+		CreatedAt:   model.CreatedAt.Time,
+		UpdatedAt:   model.UpdatedAt.Time,
+	}
+}
