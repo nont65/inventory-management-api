@@ -33,6 +33,7 @@ func NewRouter(
 	appName string,
 	appVersion string,
 	db DatabasePinger,
+	registerRoutes ...func(chi.Router),
 ) http.Handler {
 	router := chi.NewRouter()
 
@@ -43,6 +44,12 @@ func NewRouter(
 	router.Get("/health", healthHandler)
 	router.Get("/version", versionHandler(appName, appVersion))
 	router.Get("/ready", readinessHandler(db))
+
+	router.Route("/api/v1", func(r chi.Router) {
+		for _, register := range registerRoutes {
+			register(r)
+		}
+	})
 
 	return router
 }

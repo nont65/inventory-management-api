@@ -11,9 +11,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/nont65/go-chi-inventory-api/db/sqlc"
 	"github.com/nont65/go-chi-inventory-api/internal/platform/config"
 	"github.com/nont65/go-chi-inventory-api/internal/platform/database"
 	"github.com/nont65/go-chi-inventory-api/internal/platform/httpserver"
+
+	categoryApp "github.com/nont65/go-chi-inventory-api/internal/category/application"
+	categoryHTTP "github.com/nont65/go-chi-inventory-api/internal/category/delivery/http"
+	categoryInfra "github.com/nont65/go-chi-inventory-api/internal/category/infrastructure"
 )
 
 func main() {
@@ -62,11 +68,24 @@ func run() error {
 		"database", cfg.Database.Name,
 	)
 
-	// Initialize router
+	// Initialize SQL queries
+	queries := sqlc.New(pool)
+
+	// Initialize category module
+	categoryRepository := categoryInfra.NewPostgresRepository(queries)
+
+	categoryUseCase := categoryApp.NewUseCase(categoryRepository)
+
+	categoryHandler := categoryHTTP.NewHandler(categoryUseCase)
+
+	// Initialize Http router
 	router := httpserver.NewRouter(
 		cfg.AppName,
 		cfg.AppVersion,
 		pool,
+		func(r chi.Router) {
+			categoryHTTP.RegisterRoutes(r, categoryHandler)
+		},
 	)
 
 	// Initialize HTTP server with the loaded configuration and router
