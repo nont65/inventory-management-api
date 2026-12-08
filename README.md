@@ -40,7 +40,7 @@ reliable inventory management.
 | Docker Compose | Local database environment | Implemented |
 | Make | Development command automation | Implemented |
 | Go testing / httptest | Unit and HTTP handler testing | Implemented |
-| sqlc | Type-safe SQL code generation | Planned |
+| sqlc | Type-safe SQL code generation | Implemented |
 | GitHub Actions | Continuous integration | Planned |
 | OpenAPI | API documentation | Planned |
 
@@ -67,6 +67,9 @@ reliable inventory management.
 - HTTP handler unit tests
 - Docker-based local database environment
 - Makefile development commands
+- SQL-first database access with sqlc
+- Type-safe generated PostgresSQL queries
+- Category queries with filtering and pagination
 
 ### Planned
 
@@ -538,6 +541,8 @@ development operations.
 | `make db-up` | Start the PostgreSQL container |
 | `make db-down` | Stop and remove database containers |
 | `make db-logs` | Follow PostgreSQL logs |
+| `make sqlc-generate` | Generate Go code from SQL queries |
+| `make sqlc-compile` | Validate SQL queries |
 
 ### Database Migrations
 
@@ -707,10 +712,10 @@ in the application foundation.
 
 ### Phase 4 - SQL Code Generation
 
-- [ ] Configure sqlc
-- [ ] Write SQL queries
-- [ ] Generate type-safe Go code
-- [ ] Integrate generated queries with pgxpool
+- [x] Configure sqlc
+- [x] Write SQL queries
+- [x] Generate type-safe Go code
+- [x] Integrate generated queries with pgxpool
 
 ### Phase 5 - Category Management
 

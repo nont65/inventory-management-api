@@ -5,7 +5,8 @@ MIGRATION_DIR := db/migrations
         db-up db-down db-logs \
         migrate-up migrate-down \
         migrate-status migrate-version \
-        migrate-create
+        migrate-create \
+        sqlc-generate sqlc-compile
 
 # Application commands
 
@@ -51,3 +52,11 @@ migrate-version:
 
 migrate-create:
 	goose -dir $(MIGRATION_DIR) -s create $(name) sql
+
+# SQL code generation commands
+
+sqlc-generate:
+	sqlc generate
+
+sqlc-compile:
+	sqlc compile
