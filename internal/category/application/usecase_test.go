@@ -18,6 +18,11 @@ type fakeRepository struct {
 		context.Context,
 		string,
 	) (*domain.Category, error)
+
+	listFunc func(
+		context.Context,
+		ListCategoriesFilter,
+	) ([]*domain.Category, int64, error)
 }
 
 func (f *fakeRepository) Create(
@@ -33,6 +38,11 @@ func (f *fakeRepository) FindByID(
 ) (*domain.Category, error) {
 	return f.findByIDFunc(ctx, id)
 }
+
+func (f *fakeRepository) List(
+	ctx context.Context,
+	filter ListCategoriesFilter,
+) ([]*domain.Category, int64, error)
 
 func TestCreateCategory(t *testing.T) {
 	repository := &fakeRepository{
@@ -356,3 +366,9 @@ func TestGetCategoryByIDRepositoryError(t *testing.T) {
 		t.Error("expected nil category")
 	}
 }
+
+// TODO: Test List Categories success
+
+// TODO: Test Invalid Pagination
+
+// TODO: Test Search & Active Filter

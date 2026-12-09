@@ -16,4 +16,9 @@ type Repository interface {
 		ctx context.Context,
 		id string,
 	) (*domain.Category, error)
+
+	List(
+		ctx context.Context,
+		filter ListCategoriesFilter,
+	) ([]*domain.Category, int64, error)
 }

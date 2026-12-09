@@ -127,6 +127,22 @@ func (h *Handler) handleError(
 			"Category name already exists",
 		)
 
+	case errors.Is(err, domain.ErrInvalidPagination):
+		httpresponse.Error(
+			w,
+			http.StatusBadRequest,
+			"INVALID_PAGINATION",
+			"Invalid page or limit",
+		)
+
+	case errors.Is(err, ErrInvalidActiveFilter):
+		httpresponse.Error(
+			w,
+			http.StatusBadRequest,
+			"INVALID_ACTIVE_FILTER",
+			"is_active must be true or false",
+		)
+
 	default:
 		slog.Error(
 			"category operation failed",
@@ -158,6 +174,43 @@ func (h *Handler) GetCategoryByID(
 	response := CategoryDetailResponse{
 		Data: toCategoryResponse(category),
 	}
+
+	httpresponse.JSON(
+		w,
+		http.StatusOK,
+		response,
+	)
+}
+
+func (h *Handler) ListCategories(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	request, err := parseListCategoriesRequest(r)
+
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+
+	input := application.ListCategoriesInput{
+		Search:   request.Search,
+		IsActive: request.IsActive,
+		Page:     request.Page,
+		Limit:    request.Limit,
+	}
+
+	output, err := h.useCase.ListCategories(
+		r.Context(),
+		input,
+	)
+
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+
+	response := toListCategoriesResponse(output)
 
 	httpresponse.JSON(
 		w,

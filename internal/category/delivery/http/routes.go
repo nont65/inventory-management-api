@@ -9,6 +9,9 @@ func RegisterRoutes(
 	router.Route("/categories", func(r chi.Router) {
 		r.Post("/", handler.CreateCategory)
 
+		r.Get("/", handler.ListCategories)
+
 		r.Get("/{id}", handler.GetCategoryByID)
+
 	})
 }

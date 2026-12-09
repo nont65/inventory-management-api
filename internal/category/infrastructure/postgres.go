@@ -69,6 +69,19 @@ func toPgText(value *string) pgtype.Text {
 	}
 }
 
+func toPgBool(value *bool) pgtype.Bool {
+	if value == nil {
+		return pgtype.Bool{
+			Valid: false,
+		}
+	}
+
+	return pgtype.Bool{
+		Bool:  *value,
+		Valid: true,
+	}
+}
+
 func toDomain(model sqlc.Category) *domain.Category {
 	var description *string
 
@@ -111,4 +124,52 @@ func (r *PostgresRepository) FindByID(
 	}
 
 	return toDomain(result), nil
+}
+
+func (r *PostgresRepository) List(
+	ctx context.Context,
+	filter application.ListCategoriesFilter,
+) ([]*domain.Category, int64, error) {
+	search := toPgText(filter.Search)
+	isActive := toPgBool(filter.IsActive)
+
+	// Fetch paginated records
+	models, err := r.queries.ListCategories(
+		ctx,
+		sqlc.ListCategoriesParams{
+			Search:     search,
+			IsActive:   isActive,
+			PageLimit:  filter.Limit,
+			PageOffset: filter.Offset,
+		},
+	)
+
+	if err != nil {
+		return nil, 0, fmt.Errorf("query categories error: %w", err)
+	}
+
+	// Count matching records
+	total, err := r.queries.CountCategories(
+		ctx,
+		sqlc.CountCategoriesParams{
+			Search:   search,
+			IsActive: isActive,
+		},
+	)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count categories error: %w", err)
+	}
+
+	// Map database models to domain entities
+	categories := make(
+		[]*domain.Category,
+		0,
+		len(models),
+	)
+
+	for _, model := range models {
+		categories = append(categories, toDomain(model))
+	}
+
+	return categories, total, nil
 }
