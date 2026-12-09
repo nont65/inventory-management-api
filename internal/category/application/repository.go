@@ -11,4 +11,9 @@ type Repository interface {
 		ctx context.Context,
 		category *domain.Category,
 	) (*domain.Category, error)
+
+	FindByID(
+		ctx context.Context,
+		id string,
+	) (*domain.Category, error)
 }

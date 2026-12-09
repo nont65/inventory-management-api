@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nont65/go-chi-inventory-api/db/sqlc"
@@ -84,4 +85,30 @@ func toDomain(model sqlc.Category) *domain.Category {
 		CreatedAt:   model.CreatedAt.Time,
 		UpdatedAt:   model.UpdatedAt.Time,
 	}
+}
+
+func (r *PostgresRepository) FindByID(
+	ctx context.Context,
+	id string,
+) (*domain.Category, error) {
+	var uuid pgtype.UUID
+
+	if err := uuid.Scan(id); err != nil {
+		return nil, domain.ErrInvalidID
+	}
+
+	result, err := r.queries.GetCategoryByID(
+		ctx,
+		uuid,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrCategoryNotFound
+		}
+
+		return nil, fmt.Errorf("find category by ID: %w", err)
+	}
+
+	return toDomain(result), nil
 }

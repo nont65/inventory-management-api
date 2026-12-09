@@ -15,7 +15,7 @@ type CategoryResponse struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-type CreateCategoryResponse struct {
+type CategoryDetailResponse struct {
 	Data CategoryResponse `json:"data"`
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/nont65/go-chi-inventory-api/internal/category/domain"
 )
 
@@ -40,4 +41,21 @@ func (u *UseCase) CreateCategory(
 	}
 
 	return createCategory, nil
+}
+
+func (u *UseCase) GetCategoryByID(
+	ctx context.Context,
+	id string,
+) (*domain.Category, error) {
+	parsedID, err := uuid.Parse(id)
+	if err != nil {
+		return nil, domain.ErrInvalidID
+	}
+
+	category, err := u.repository.FindByID(ctx, parsedID.String())
+	if err != nil {
+		return nil, fmt.Errorf("get category by ID error: %w", err)
+	}
+
+	return category, nil
 }

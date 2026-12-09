@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/nont65/go-chi-inventory-api/internal/category/application"
 	"github.com/nont65/go-chi-inventory-api/internal/category/domain"
 	"github.com/nont65/go-chi-inventory-api/internal/platform/httpresponse"
@@ -50,11 +51,11 @@ func (h *Handler) CreateCategory(
 
 	category, err := h.useCase.CreateCategory(r.Context(), input)
 	if err != nil {
-		//
+		h.handleError(w, err)
 		return
 	}
 
-	response := CreateCategoryResponse{
+	response := CategoryDetailResponse{
 		Data: toCategoryResponse(category),
 	}
 
@@ -94,12 +95,28 @@ func (h *Handler) handleError(
 	err error,
 ) {
 	switch {
+	case errors.Is(err, domain.ErrInvalidID):
+		httpresponse.Error(
+			w,
+			http.StatusBadRequest,
+			"INVALID_ID",
+			"Category ID must be a valid UUID",
+		)
+
 	case errors.Is(err, domain.ErrInvalidName):
 		httpresponse.Error(
 			w,
 			http.StatusBadRequest,
 			"INVALID_NAME",
 			"Category name must contain 1 to 100 characters",
+		)
+
+	case errors.Is(err, domain.ErrCategoryNotFound):
+		httpresponse.Error(
+			w,
+			http.StatusNotFound,
+			"CATEGORY_NOT_FOUND",
+			"Category not found",
 		)
 
 	case errors.Is(err, domain.ErrCategoryAlreadyExists):
@@ -124,5 +141,27 @@ func (h *Handler) handleError(
 			"An unexpected error occurred",
 		)
 	}
+}
 
+func (h *Handler) GetCategoryByID(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	id := chi.URLParam(r, "id")
+
+	category, err := h.useCase.GetCategoryByID(r.Context(), id)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+
+	response := CategoryDetailResponse{
+		Data: toCategoryResponse(category),
+	}
+
+	httpresponse.JSON(
+		w,
+		http.StatusOK,
+		response,
+	)
 }
