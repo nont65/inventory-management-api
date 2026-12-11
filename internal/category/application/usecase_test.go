@@ -42,7 +42,9 @@ func (f *fakeRepository) FindByID(
 func (f *fakeRepository) List(
 	ctx context.Context,
 	filter ListCategoriesFilter,
-) ([]*domain.Category, int64, error)
+) ([]*domain.Category, int64, error) {
+	return f.listFunc(ctx, filter)
+}
 
 func TestCreateCategory(t *testing.T) {
 	repository := &fakeRepository{
@@ -367,8 +369,208 @@ func TestGetCategoryByIDRepositoryError(t *testing.T) {
 	}
 }
 
-// TODO: Test List Categories success
+func TestListCategories(t *testing.T) {
+	// Arrange
+	repository := &fakeRepository{
+		listFunc: func(ctx context.Context, filter ListCategoriesFilter) ([]*domain.Category, int64, error) {
 
-// TODO: Test Invalid Pagination
+			if filter.Limit != 20 {
+				t.Errorf("expected limit 20, got %d", filter.Limit)
+			}
 
-// TODO: Test Search & Active Filter
+			if filter.Offset != 20 {
+				t.Errorf("expected offset 20, got %d", filter.Offset)
+			}
+
+			return []*domain.Category{
+				{
+					ID:       "test-category-id",
+					Name:     "Electronics",
+					IsActive: true,
+				},
+			}, 57, nil
+		},
+	}
+
+	useCase := NewUseCase(repository)
+
+	// Act
+	result, err := useCase.ListCategories(
+		context.Background(),
+		ListCategoriesInput{
+			Page:  2,
+			Limit: 20,
+		},
+	)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if result.Meta.Page != 2 {
+		t.Errorf(
+			"expected page 2, got %d",
+			result.Meta.Page,
+		)
+	}
+
+	if result.Meta.Limit != 20 {
+		t.Errorf(
+			"expected limit 20, got %d",
+			result.Meta.Limit,
+		)
+	}
+
+	if result.Meta.Total != 57 {
+		t.Errorf(
+			"expected total 57, got %d",
+			result.Meta.Total,
+		)
+	}
+
+	if result.Meta.TotalPages != 3 {
+		t.Errorf(
+			"expected 3 pages, got %d",
+			result.Meta.TotalPages,
+		)
+	}
+}
+
+func TestListCategoriesInvalidPagination(t *testing.T) {
+	tests := []struct {
+		name  string
+		page  int
+		limit int
+	}{
+		{
+			name:  "zero page",
+			page:  0,
+			limit: 20,
+		},
+		{
+			name:  "negative page",
+			page:  -1,
+			limit: 20,
+		},
+		{
+			name:  "zero limit",
+			page:  1,
+			limit: 0,
+		},
+		{
+			name:  "negative limit",
+			page:  1,
+			limit: -1,
+		},
+		{
+			name:  "limit exceeds maximum",
+			page:  1,
+			limit: 101,
+		},
+		{
+			name:  "offset overflow",
+			page:  100000000,
+			limit: 100,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			respository := &fakeRepository{
+				listFunc: func(
+					ctx context.Context,
+					filter ListCategoriesFilter,
+				) ([]*domain.Category, int64, error) {
+					t.Fatal("repository should not be called")
+					return nil, 0, nil
+				},
+			}
+
+			useCase := NewUseCase(respository)
+
+			// Act
+			result, err := useCase.ListCategories(
+				context.Background(),
+				ListCategoriesInput{
+					Page:  tt.page,
+					Limit: tt.limit,
+				},
+			)
+
+			// Assert
+			if !errors.Is(
+				err,
+				domain.ErrInvalidPagination,
+			) {
+				t.Errorf(
+					"expected invalid pagination, got %v",
+					err,
+				)
+			}
+
+			if result != nil {
+				t.Error("expected nil result")
+			}
+		})
+	}
+}
+
+func TestListCategoriesWithFilters(t *testing.T) {
+	// Arrange
+	active := false
+
+	repository := &fakeRepository{
+		listFunc: func(ctx context.Context, filter ListCategoriesFilter) ([]*domain.Category, int64, error) {
+
+			if filter.Search == nil {
+				t.Fatal("expected search filter")
+			}
+
+			if *filter.Search != "Electronics" {
+				t.Fatalf("unexpected search: %q", *filter.Search)
+			}
+
+			if filter.IsActive == nil {
+				t.Fatal("expected active filter")
+			}
+
+			if *filter.IsActive != false {
+				t.Error("expected inactive filter")
+			}
+
+			return []*domain.Category{}, 0, nil
+		},
+	}
+
+	useCase := NewUseCase(repository)
+
+	// Act
+	result, err := useCase.ListCategories(
+		context.Background(),
+		ListCategoriesInput{
+			Search:   " Electronics ",
+			IsActive: &active,
+			Page:     1,
+			Limit:    20,
+		},
+	)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if result == nil {
+		t.Fatalf("expected result")
+	}
+
+	if len(result.Categories) != 0 {
+		t.Error("expected empty categories")
+	}
+
+	if result.Meta.TotalPages != 0 {
+		t.Error("expected zero total pages")
+	}
+}
